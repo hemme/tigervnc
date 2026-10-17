@@ -160,6 +160,8 @@ void about_vncviewer()
 
 static void mainloop(const char* vncserver, network::Socket* sock)
 {
+  bool initialConnect = true;
+
   while (true) {
     CConn *cc;
 
@@ -167,6 +169,8 @@ static void mainloop(const char* vncserver, network::Socket* sock)
 
     cc = new CConn();
     cc->connect(vncserver, sock);
+    if (exitError == nullptr)
+      initialConnect = false;
 
     while (!exitMainloop) {
       int next_timer;
@@ -192,6 +196,17 @@ static void mainloop(const char* vncserver, network::Socket* sock)
 
     if (exitError == nullptr)
       break;
+
+    // The SSH terminal session may be needed to bring the server up,
+    // so keep retrying quietly whilst it is open rather than putting
+    // up a dialog that steals focus from the terminal
+    if (initialConnect && ServerDialog::sshTerminalRunning()) {
+      vlog.info(_("Connection failed, retrying (SSH terminal still open)..."));
+      free(exitError);
+      exitError = nullptr;
+      Fl::wait(3.0);
+      continue;
+    }
 
     if(reconnectOnError && (sock == nullptr)) {
       int ret;

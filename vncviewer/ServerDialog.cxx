@@ -27,6 +27,7 @@
 
 #ifndef WIN32
 #include <unistd.h>
+#include <sys/wait.h>
 #endif
 
 // FIXME: Workaround for FLTK including windows.h
@@ -65,6 +66,14 @@
 static core::LogWriter vlog("ServerDialog");
 
 const char* SERVER_HISTORY="tigervnc.history";
+
+// Process of the SSH terminal opened by launchSshTerminal(), used by
+// sshTerminalRunning() to tell when the user is done with it
+#ifdef WIN32
+static HANDLE sshProcess = nullptr;
+#else
+static pid_t sshPid = -1;
+#endif
 
 ServerDialog::ServerDialog()
   : Fl_Window(450, 0, "TigerVNC")
@@ -387,7 +396,9 @@ void ServerDialog::launchSshTerminal(const char* username,
     return;
   }
 
-  CloseHandle(pi.hProcess);
+  if (sshProcess != nullptr)
+    CloseHandle(sshProcess);
+  sshProcess = pi.hProcess;
   CloseHandle(pi.hThread);
 #else
   // Try the common terminal emulators until one of them works
@@ -400,14 +411,43 @@ void ServerDialog::launchSshTerminal(const char* username,
     return;
   }
 
-  if (pid != 0)
+  if (pid != 0) {
+    sshPid = pid;
     return;
+  }
 
   for (int i = 0; terminals[i] != nullptr; i++)
     execlp(terminals[i], terminals[i], "-e", "ssh", target.c_str(),
            (char*)nullptr);
 
   _exit(1);
+#endif
+}
+
+
+bool ServerDialog::sshTerminalRunning()
+{
+#ifdef WIN32
+  if (sshProcess == nullptr)
+    return false;
+
+  if (WaitForSingleObject(sshProcess, 0) == WAIT_OBJECT_0) {
+    CloseHandle(sshProcess);
+    sshProcess = nullptr;
+    return false;
+  }
+
+  return true;
+#else
+  if (sshPid <= 0)
+    return false;
+
+  int status;
+  if (waitpid(sshPid, &status, WNOHANG) == 0)
+    return true;
+
+  sshPid = -1;
+  return false;
 #endif
 }
 

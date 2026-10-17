@@ -38,6 +38,10 @@ protected:
 public:
   static void run(const char* servername, char *newservername);
 
+  // True if an SSH terminal launched from the connection dialog is
+  // still running (false if none was launched or it has exited)
+  static bool sshTerminalRunning();
+
 protected:
   static void handleOptions(Fl_Widget *widget, void *data);
   static void handleLoad(Fl_Widget *widget, void *data);
