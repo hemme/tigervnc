@@ -1028,6 +1028,10 @@ int DesktopWindow::fltkDispatch(int event, Fl_Window *win, void *)
       break;
 
     case FL_SHOW:
+      // Apply the cursor we have cached as FLTK does not synthesize
+      // an FL_ENTER for a newly mapped window
+      dw->viewport->setCursor();
+
       // In this particular place, FL_SHOW means an actual MapNotify,
       // which means we can continue enabling initial fullscreen.
       if (dw->delayedFullscreen) {

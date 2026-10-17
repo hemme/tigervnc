@@ -360,7 +360,12 @@ void Viewport::setCursor()
     }
   }
 
-  if (Fl::belowmouse() == this)
+  // Apply the cursor as soon as we get an update, even if the mouse is
+  // not over us: FLTK stores the cursor and Windows only renders it on
+  // the next WM_SETCURSOR (i.e. mouse movement). Waiting for the mouse
+  // (Fl::belowmouse()) means the initial cursor of a session is never
+  // applied until the user interacts with the window.
+  if (window()->shown())
     showCursor();
 }
 
