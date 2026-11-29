@@ -64,6 +64,9 @@ protected:
   Fl_Suggestion_Input *serverName;
   Fl_Input *userName;
   Fl_Check_Button *sshCheck;
+#ifdef WIN32
+  Fl_Check_Button *tunnelCheck;
+#endif
   std::list<std::string> serverHistory;
   std::string usedDir;
 };

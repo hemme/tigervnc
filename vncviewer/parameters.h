@@ -42,6 +42,9 @@ extern core::StringParameter passwordFile;
 
 extern core::StringParameter userName;
 extern core::BoolParameter openSshTerminal;
+#ifdef WIN32
+extern core::BoolParameter sshTunnel;
+#endif
 
 extern core::BoolParameter autoSelect;
 extern core::BoolParameter fullColour;

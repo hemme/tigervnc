@@ -110,13 +110,19 @@ core::AliasParameter
 core::StringParameter
   userName("UserName",
            _("Username to pre-fill in the authentication dialog and to "
-             "use for the SSH terminal"),
+             "use for the SSH terminal and tunnel"),
            "");
 core::BoolParameter
   openSshTerminal("OpenSshTerminal",
                   _("Open a system terminal with an SSH connection to "
                     "the server when connecting"),
                   false);
+#ifdef WIN32
+core::BoolParameter
+  sshTunnel("SshTunnel",
+            _("Tunnel the VNC connection through SSH to the server"),
+            false);
+#endif
 
 core::BoolParameter
   autoSelect("AutoSelect",
@@ -301,6 +307,9 @@ static core::VoidParameter* parameterArray[] = {
   &rememberSettingsOnDisconnect,
   &userName,
   &openSshTerminal,
+#ifdef WIN32
+  &sshTunnel,
+#endif
   /* Compression */
   &autoSelect,
   &fullColour,

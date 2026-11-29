@@ -62,6 +62,7 @@
 #include "parameters.h"
 #include "CConn.h"
 #include "ServerDialog.h"
+#include "SshTunnel.h"
 #include "touch.h"
 #include "vncviewer.h"
 
@@ -99,6 +100,21 @@ static const char *about_text()
 }
 
 
+// FLTK takes an '@' in a dialog's text as the start of a symbol and drops
+// everything from there on, as in "user@host"; "@@" prints a single '@'
+static std::string for_dialog(const char* text)
+{
+  std::string s(text);
+  size_t p = 0;
+
+  while ((p = s.find('@', p)) != std::string::npos) {
+    s.insert(p, "@");
+    p += 2;
+  }
+
+  return s;
+}
+
 void abort_vncviewer(const char *error, ...)
 {
   fatalError = true;
@@ -119,7 +135,7 @@ void abort_vncviewer(const char *error, ...)
   else {
     // We're early in the startup. Assume we can just exit().
     if (alertOnFatalError && (exitError != nullptr))
-      fl_alert("%s", exitError);
+      fl_alert("%s", for_dialog(exitError).c_str());
     exit(EXIT_FAILURE);
   }
 }
@@ -160,17 +176,14 @@ void about_vncviewer()
 
 static void mainloop(const char* vncserver, network::Socket* sock)
 {
-  bool initialConnect = true;
-
   while (true) {
     CConn *cc;
+    bool serverSilent;
 
     exitMainloop = false;
 
     cc = new CConn();
     cc->connect(vncserver, sock);
-    if (exitError == nullptr)
-      initialConnect = false;
 
     while (!exitMainloop) {
       int next_timer;
@@ -185,44 +198,64 @@ static void mainloop(const char* vncserver, network::Socket* sock)
       }
     }
 
+    // True if the server never got as far as sending its protocol version,
+    // in which case it is most likely not running (yet)
+    serverSilent = (cc->state() == rfb::CConnection::RFBSTATE_UNINITIALISED) ||
+                   (cc->state() == rfb::CConnection::RFBSTATE_PROTOCOL_VERSION);
     delete cc;
 
     if (fatalError) {
       assert(exitError != nullptr);
       if (alertOnFatalError)
-        fl_alert("%s", exitError);
+        fl_alert("%s", for_dialog(exitError).c_str());
       break;
     }
 
     if (exitError == nullptr)
       break;
 
-    // The SSH terminal session may be needed to bring the server up,
-    // so keep retrying quietly whilst it is open rather than putting
-    // up a dialog that steals focus from the terminal
-    if (initialConnect && ServerDialog::sshTerminalRunning()) {
-      vlog.info(_("Connection failed, retrying (SSH terminal still open)..."));
+    // The SSH terminal or tunnel may be needed to bring the server up, or
+    // may still be asking for a password, so keep retrying quietly whilst
+    // it is running rather than putting up a dialog that steals focus
+    // from its console
+    if (serverSilent &&
+        (ServerDialog::sshTerminalRunning() || SshTunnel::running())) {
+      vlog.info(_("Connection failed, retrying (SSH terminal or tunnel "
+                  "still active)..."));
       free(exitError);
       exitError = nullptr;
       Fl::wait(3.0);
       continue;
     }
 
+    // When ssh itself has failed then its explanation is more useful than
+    // the connection error that it caused
+    std::string tunnelError = SshTunnel::failureReason();
+    if (!tunnelError.empty()) {
+      vlog.error("%s", tunnelError.c_str());
+      free(exitError);
+      exitError = strdup(tunnelError.c_str());
+    }
+
     if(reconnectOnError && (sock == nullptr)) {
       int ret;
       ret = fl_choice(_("%s\n\n"
                         "Attempt to reconnect?"),
-                      nullptr, fl_yes, fl_no, exitError);
+                      nullptr, fl_yes, fl_no,
+                      for_dialog(exitError).c_str());
       free(exitError);
       exitError = nullptr;
-      if (ret == 1)
+      if (ret == 1) {
+        // A tunnel that has failed is started afresh, a working one is kept
+        if (!SshTunnel::running())
+          SshTunnel::shutdown();
         continue;
-      else
+      } else
         break;
     }
 
     if (alertOnFatalError)
-      fl_alert("%s", exitError);
+      fl_alert("%s", for_dialog(exitError).c_str());
 
     break;
   }
@@ -769,6 +802,8 @@ int main(int argc, char** argv)
   inMainloop = true;
   mainloop(vncServerName, sock);
   inMainloop = false;
+
+  SshTunnel::shutdown();
 
   return 0;
 }

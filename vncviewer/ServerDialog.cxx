@@ -106,6 +106,15 @@ ServerDialog::ServerDialog()
 
   y += CHECK_HEIGHT + INNER_MARGIN;
 
+#ifdef WIN32
+  tunnelCheck = new Fl_Check_Button(
+    LBLRIGHT(x, y, CHECK_MIN_WIDTH, CHECK_HEIGHT,
+             _("Tunnel the VNC connection through SSH"))
+  );
+
+  y += CHECK_HEIGHT + INNER_MARGIN;
+#endif
+
   x2 = x;
 
   button = new Fl_Button(x2, y, BUTTON_WIDTH, BUTTON_HEIGHT, _("Options..."));
@@ -165,6 +174,9 @@ void ServerDialog::run(const char* servername, char *newservername)
   dialog.serverName->value(servername);
   dialog.userName->value(::userName);
   dialog.sshCheck->value(::openSshTerminal ? 1 : 0);
+#ifdef WIN32
+  dialog.tunnelCheck->value(::sshTunnel ? 1 : 0);
+#endif
 
   dialog.show();
 
@@ -319,6 +331,9 @@ void ServerDialog::handleConnect(Fl_Widget* /*widget*/, void *data)
 
   ::userName.setParam(dialog->userName->value());
   ::openSshTerminal.setParam(dialog->sshCheck->value() != 0);
+#ifdef WIN32
+  ::sshTunnel.setParam(dialog->tunnelCheck->value() != 0);
+#endif
 
   dialog->hide();
 

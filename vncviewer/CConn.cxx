@@ -74,6 +74,7 @@ std::string CConn::savedPassword;
 
 #ifdef WIN32
 #include "win32.h"
+#include "SshTunnel.h"
 #endif
 
 static core::LogWriter vlog("CConn");
@@ -92,7 +93,7 @@ static const rfb::PixelFormat mediumColourPF(8, 8, false, true,
 static const unsigned bpsEstimateWindow = 1000;
 
 CConn::CConn()
-  : serverPort(0), sock(nullptr),
+  : serverPort(0), tunnelled(false), sock(nullptr),
     msgTimer(this, &CConn::processNextMsg), desktop(nullptr),
     updateCount(0), pixelCount(0),
     lastServerEncoding((unsigned int)-1), bpsEstimate(20000000)
@@ -176,7 +177,28 @@ void CConn::connect(const char* vncServerName, network::Socket* socket)
       {
         network::getHostAndPort(vncServerName, &serverHost, &serverPort);
 
-        sock = new network::TcpSocket(serverHost.c_str(), serverPort);
+#ifdef WIN32
+        if (::sshTunnel) {
+          // The VNC server is reached as "localhost" on the SSH host, by
+          // way of a local port that ssh forwards there
+          tunnelled = true;
+          int localPort;
+          localPort = SshTunnel::establish(::userName, serverHost.c_str(),
+                                           serverPort);
+          try {
+            sock = new network::TcpSocket("127.0.0.1", localPort);
+          } catch (std::exception& e) {
+            vlog.error("%s", e.what());
+            abort_connection(_("Failed to connect to \"%s\" through the "
+                               "SSH tunnel:\n\n%s"),
+                             vncServerName, e.what());
+            return;
+          }
+        } else
+#endif
+        {
+          sock = new network::TcpSocket(serverHost.c_str(), serverPort);
+        }
         vlog.info(_("Connected to host %s port %d"),
                   serverHost.c_str(), serverPort);
       }
@@ -293,10 +315,22 @@ void CConn::processNextMsg(core::Timer*)
   } catch (rdr::end_of_stream& e) {
     vlog.info("%s", e.what());
     if (!desktop) {
-      vlog.error(_("The connection was dropped by the server before "
-                   "the session could be established."));
-      abort_connection(_("The connection was dropped by the server "
-                       "before the session could be established."));
+      if (tunnelled) {
+        // It is ssh that accepts the connection, so a VNC server that
+        // isn't listening only shows up as a dropped connection
+        vlog.error(_("The SSH tunnel is up, but the VNC server is not "
+                     "answering on localhost:%d of \"%s\"."),
+                   serverPort, serverHost.c_str());
+        abort_connection(_("The SSH tunnel is up, but the VNC server is not "
+                          "answering on localhost:%d of \"%s\".\n\n"
+                          "Is the VNC server running?"),
+                         serverPort, serverHost.c_str());
+      } else {
+        vlog.error(_("The connection was dropped by the server before "
+                     "the session could be established."));
+        abort_connection(_("The connection was dropped by the server "
+                          "before the session could be established."));
+      }
     } else {
       disconnect();
     }
