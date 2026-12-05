@@ -128,7 +128,10 @@ Viewport::Viewport(int w, int h, CConn* cc_)
     menuCtrlKey(false), menuAltKey(false),
     strokeSending(false), strokePos(0),
     cursor(nullptr),
-    cursorIsBlank(false)
+    cursorIsBlank(false),
+    cursorForced(false),
+    serverCursorWidth(0),
+    serverCursorHeight(0)
 {
 #if defined(WIN32)
   keyboard = new KeyboardWin32(this);
@@ -332,6 +335,20 @@ void Viewport::setCursor()
   hotspot = cc->server.cursor().hotspot();
   data = cc->server.cursor().getBuffer();
 
+  // A cursor the server merely repeats is not a new one, so a request
+  // to force the pointer visible survives it
+  if ((width != serverCursorWidth) || (height != serverCursorHeight) ||
+      (hotspot.x != serverCursorHotspot.x) ||
+      (hotspot.y != serverCursorHotspot.y) ||
+      ((width*height > 0) &&
+       (memcmp(data, serverCursorData.data(), width*height*4) != 0))) {
+    cursorForced = false;
+    serverCursorWidth = width;
+    serverCursorHeight = height;
+    serverCursorHotspot = hotspot;
+    serverCursorData.assign(data, data + width*height*4);
+  }
+
   for (i = 0; i < width*height; i++)
     if (data[i*4 + 3] != 0) break;
 
@@ -361,10 +378,10 @@ void Viewport::setCursor()
   }
 
   // Apply the cursor as soon as we get an update, even if the mouse is
-  // not over us: FLTK stores the cursor and Windows only renders it on
-  // the next WM_SETCURSOR (i.e. mouse movement). Waiting for the mouse
-  // (Fl::belowmouse()) means the initial cursor of a session is never
-  // applied until the user interacts with the window.
+  // not over us: FLTK hands the cursor to the system right away. With
+  // the old Fl::belowmouse() guard the first cursor of a session was
+  // never applied, as Windows only reports the pointer as being over us
+  // once the mouse has actually been moved.
   if (window()->shown())
     showCursor();
 }
@@ -376,11 +393,34 @@ void Viewport::showCursor()
     return;
   }
 
-  if (cursorIsBlank && alwaysCursor && (cursorType == "system")) {
+  // The system cursor replaces a blank one when asked for, and the
+  // server's cursor while the pointer has been forced visible
+  if (cursorForced ||
+      (cursorIsBlank && alwaysCursor && (cursorType == "system"))) {
     window()->cursor(FL_CURSOR_DEFAULT);
   } else {
     window()->cursor(cursor, cursorHotspot.x, cursorHotspot.y);
   }
+}
+
+void Viewport::forceShowCursor()
+{
+  cursorForced = true;
+
+  // FLTK passes the cursor to the system straight away, so the pointer
+  // changes without having to be moved
+  showCursor();
+}
+
+bool Viewport::specialKeysPressed() const
+{
+  unsigned pressedMask = 0;
+
+  for (uint32_t keySym : physicalPressedKeysyms)
+    pressedMask |= ShortcutHandler::keySymToModifier(keySym);
+
+  // More than one modifier (e.g. Ctrl+Alt) is never part of plain typing
+  return (pressedMask & (pressedMask - 1)) != 0;
 }
 
 void Viewport::handleClipboardRequest()
@@ -1336,6 +1376,11 @@ void Viewport::handleKeyPress(int systemKeyCode,
   keysymToPhysicalEvent[keySym] = {systemKeyCode, keyCode};
 
   updateKeyMappingState();
+
+  // Special keys are an explicit request for the viewer's attention, so
+  // make sure the pointer can be seen
+  if (revealCursor && specialKeysPressed())
+    forceShowCursor();
 }
 
 void Viewport::sendKeyPress(int systemKeyCode,
@@ -1684,6 +1729,9 @@ void Viewport::handleOptions(void *data)
     modifierMask |= ShortcutHandler::parseModifier(key.getValueStr().c_str());
 
   self->shortcutHandler.setModifiers(modifierMask);
+
+  if (!revealCursor)
+    self->cursorForced = false;
 
   if (Fl::belowmouse() == self)
     self->showCursor();

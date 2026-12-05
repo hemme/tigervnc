@@ -56,12 +56,11 @@ public:
   // Returns the modifier bit (Control/Shift/Alt/Super) for a keysym
   // name (e.g. "Alt_L"), or 0 if it is not a modifier.
   static unsigned keyNameToModifier(const char* name);
+  // Same, for a keysym (e.g. XK_Alt_L)
+  static unsigned keySymToModifier(uint32_t keySym);
 
   static const char* modifierPrefix(unsigned mask,
                                     bool justPrefix=false);
-
-private:
-  static unsigned keySymToModifier(uint32_t keySym);
 
 private:
   unsigned modifierMask;

@@ -77,6 +77,11 @@ core::EnumParameter
                _("Specify which local cursor type should be used when "
                  "AlwaysCursor is active"), ("Dot, System")).c_str(),
              {"Dot", "System"}, "Dot");
+core::BoolParameter
+  revealCursor("RevealCursor",
+               _("Show the system cursor when special keys are pressed, "
+                 "until the server sends a different cursor"),
+               true);
 
 core::BoolParameter
   alertOnFatalError("AlertOnFatalError",
@@ -329,6 +334,7 @@ static core::VoidParameter* parameterArray[] = {
   &emulateMiddleButton,
   &alwaysCursor,
   &cursorType,
+  &revealCursor,
   &acceptClipboard,
   &sendClipboard,
 #if !defined(WIN32) && !defined(__APPLE__)

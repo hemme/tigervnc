@@ -383,6 +383,7 @@ void OptionsDialog::loadOptions(void)
     cursorTypeChoice->value(0);
   }
   handleAlwaysCursor(alwaysCursorCheckbox, this);
+  revealCursorCheckbox->value(revealCursor);
 
   keyMappingsInput->value(keyMappings);
 }
@@ -543,6 +544,7 @@ void OptionsDialog::storeOptions(void)
     // Default
     cursorType.setParam("Dot");
   }
+  revealCursor.setParam(revealCursorCheckbox->value());
 
   keyMappings.setParam(keyMappingsInput->value());
 
@@ -963,6 +965,13 @@ void OptionsDialog::createInputPage(int tx, int ty, int tw, int th)
     fltk_adjust_choice(cursorTypeChoice);
 
     ty += CHOICE_HEIGHT + TIGHT_MARGIN;
+
+    revealCursorCheckbox = new Fl_Check_Button(LBLRIGHT(tx, ty,
+                                                        CHECK_MIN_WIDTH,
+                                                        CHECK_HEIGHT,
+                                                        _("Show system cursor when special keys are pressed")));
+
+    ty += CHECK_HEIGHT + TIGHT_MARGIN;
 
   }
   ty -= TIGHT_MARGIN;

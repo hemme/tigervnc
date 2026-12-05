@@ -112,6 +112,10 @@ Temporarily bypasses the keyboard shortcuts, allowing the same key
 combinations to be sent to the remote session.
 .
 
+Pressing several modifier keys at once, for example the modifier keys of
+the keyboard shortcuts, also shows the mouse pointer if the session is
+hiding it, see \fB-RevealCursor\fP.
+
 .SH FULL-SCREEN MODE
 A full-screen mode is supported.  This is particularly useful when connecting
 to a remote screen which is the same size as your local one. If the remote
@@ -298,6 +302,13 @@ re-connect will be offered. Default is on.
 .B \-RemoteResize
 Dynamically resize the remote desktop size as the size of the local client
 window changes. Note that this may not work with all VNC servers.
+.
+.TP
+.B \-RevealCursor
+Show the system cursor whenever special keys (a combination of several
+modifier keys, e.g. Ctrl+Alt) are pressed, and keep showing it until the
+server sends a different cursor shape. This is useful when the pointer
+cannot be seen because the session is hiding it. Default is on.
 .
 .TP
 .B \-SecurityTypes \fIsec-types\fP
