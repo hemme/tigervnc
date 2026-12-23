@@ -27,6 +27,19 @@
 #include <unistd.h>
 #endif
 
+// Workaround for FLTK including windows.h
+#ifdef WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#endif
+
+#ifndef INADDR_LOOPBACK
+#define INADDR_LOOPBACK ((unsigned long)0x7F000001)
+#endif
+
 #ifdef HAVE_GNUTLS
 #include <gnutls/x509.h>
 #endif
@@ -332,6 +345,38 @@ void CConn::processNextMsg(core::Timer*)
   Fl::add_fd(sock->getFd(), when, socketEvent, this);
 }
 
+// Session encryption only matters for traffic that leaves the machine.
+// A connection over loopback, e.g. one tunnelled through SSH, never
+// does, so it is considered secure even if the VNC session itself is
+// unencrypted.
+static bool loopbackConnection(network::Socket* sock)
+{
+  if (sock == nullptr)
+    return false;
+
+#ifndef WIN32
+  // A connection over a UNIX socket never leaves the machine either
+  if (dynamic_cast<network::UnixSocket*>(sock) != nullptr)
+    return true;
+#endif
+
+  std::string addr = sock->getPeerAddress();
+
+  // IPv6 addresses are wrapped in brackets
+  if (!addr.empty() && (addr.front() == '[') && (addr.back() == ']'))
+    addr = addr.substr(1, addr.size() - 2);
+
+  struct in_addr addr4;
+  if (inet_pton(AF_INET, addr.c_str(), &addr4) == 1)
+    return ntohl(addr4.s_addr) == INADDR_LOOPBACK;
+
+  struct in6_addr addr6;
+  if (inet_pton(AF_INET6, addr.c_str(), &addr6) == 1)
+    return IN6_IS_ADDR_LOOPBACK(&addr6);
+
+  return false;
+}
+
 ////////////////////// CConnection callback methods //////////////////////
 
 void CConn::getUserPasswd(bool secure, std::string *user,
@@ -384,7 +429,8 @@ void CConn::getUserPasswd(bool secure, std::string *user,
     return;
   }
 
-  AuthDialog d(secure, user != nullptr, password != nullptr);
+  AuthDialog d(secure || loopbackConnection(sock), user != nullptr,
+               password != nullptr);
   if (user)
     d.setUsername(userName.getValueStr());
   d.show();
