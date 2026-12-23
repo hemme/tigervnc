@@ -37,11 +37,15 @@ extern core::BoolParameter emulateMiddleButton;
 extern core::BoolParameter dotWhenNoCursor; // deprecated
 extern core::BoolParameter alwaysCursor;
 extern core::EnumParameter cursorType;
+extern core::BoolParameter revealCursor;
 
 extern core::StringParameter passwordFile;
 
 extern core::StringParameter userName;
 extern core::BoolParameter openSshTerminal;
+#ifdef WIN32
+extern core::BoolParameter sshTunnel;
+#endif
 
 extern core::BoolParameter autoSelect;
 extern core::BoolParameter fullColour;

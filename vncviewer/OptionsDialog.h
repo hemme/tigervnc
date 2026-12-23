@@ -135,6 +135,7 @@ protected:
   Fl_Check_Button *emulateMBCheckbox;
   Fl_Check_Button *alwaysCursorCheckbox;
   Fl_Choice *cursorTypeChoice;
+  Fl_Check_Button *revealCursorCheckbox;
   Fl_Group *keyboardGroup;
   Fl_Check_Button *systemKeysCheckbox;
   Fl_Group *clipboardGroup;

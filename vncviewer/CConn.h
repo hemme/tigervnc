@@ -101,6 +101,8 @@ private:
 private:
   std::string serverHost;
   int serverPort;
+  // True if the connection goes through the SSH tunnel (Windows only)
+  bool tunnelled;
   network::Socket* sock;
   core::MethodTimer<CConn> msgTimer;
 

@@ -109,6 +109,13 @@ private:
   // Show the currently set (or system) cursor
   void showCursor();
 
+  // Show the system cursor in place of the server's, until the server
+  // sends a different cursor
+  void forceShowCursor();
+
+  // Are several modifier keys (e.g. Ctrl+Alt) held down?
+  bool specialKeysPressed() const;
+
   static void handleClipboardChange(int source, void *data);
 
   void flushPendingClipboard();
@@ -179,6 +186,16 @@ private:
   Fl_RGB_Image *cursor;
   core::Point cursorHotspot;
   bool cursorIsBlank;
+
+  // Set by forceShowCursor(): the system cursor is shown instead of the
+  // server's until the server sends a different cursor
+  bool cursorForced;
+
+  // The cursor the server last sent, to tell repeated shapes from new ones
+  int serverCursorWidth;
+  int serverCursorHeight;
+  core::Point serverCursorHotspot;
+  std::vector<uint8_t> serverCursorData;
 
   struct KeyMapping {
     std::set<uint32_t> sourceKeys;
